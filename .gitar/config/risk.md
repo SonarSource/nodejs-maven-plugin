@@ -13,17 +13,19 @@ Repository guidance cannot lower the organization's risk assessment.
 - Renovate dependency updates are always Low, including major upgrades, Maven dependencies,
   parent POMs, build tools, JDK versions, and GitHub Actions versions or digest pins. An update
   to an action reference in a release workflow is still a dependency update.
-- Bundled Node.js version updates, including major upgrades, with the matching upstream
-  checksums and Maven revision changes. Keep the existing runtime flavors, distribution
-  sources, archive layout, and integrity checks.
+- Bundled Node.js version updates, including major upgrades, with upstream checksums verified
+  during review under `.gitar/review/runtime-checksums.md` and matching Maven revision changes.
+  This includes OS or libc requirements inherited from the upstream Node.js release. Keep the
+  existing runtime flavors, distribution sources, archive layout, and integrity checks.
 - Documentation, formatting, additional tests that preserve existing assertions, and routine
   preparation of the next development version.
 
 ## At least Medium
 
 - Changes to runtime download, extraction, compression, caching, or manifest-generation logic.
-- Changes to supported runtime flavors, platform requirements, archive layout, Maven goals,
-  or parameters that alter the plugin's contract with consumers.
+- Explicit changes to this repository's runtime flavors or platform configuration, archive
+  layout, Maven goals, or parameters that alter the plugin's contract with consumers. Upstream
+  platform requirements inherited solely from a Node.js version update remain Low as above.
 - Removed validation or test assertions when the effect on regression coverage is unclear.
 
 ## High

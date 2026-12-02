@@ -11,4 +11,4 @@ finding. If the upstream evidence cannot be retrieved or verified, state that th
 incomplete and withhold a clean, complete verdict.
 
 This verification applies to all runtime checksum changes, including Renovate updates.
-Their Low risk classification does not waive this review requirement or approval criteria.
+A Low risk classification does not waive this review requirement or approval criteria.

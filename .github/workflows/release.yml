@@ -24,4 +24,4 @@ jobs:
       version: ${{ inputs.version }}
       dryRun: ${{ inputs.dryRun }}
       publishToBinaries: true
-      slackChannel: squad-corelang-releases
+      slackChannel: squad-dynamic-languages-notifications

@@ -1,3 +1,2 @@
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-.github/CODEOWNERS @SonarSource/code-quality-dynamic-languages-squad
-.gitar/ @SonarSource/code-quality-dynamic-languages-squad
+* @SonarSource/code-quality-dynamic-languages-squad

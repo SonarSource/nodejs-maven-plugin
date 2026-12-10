@@ -76,6 +76,13 @@
                                     <binaryName>bin/node</binaryName>
                                 </flavor>
                                 <flavor>
+                                    <name>linux-arm64-musl</name>
+                                    <checksum>95cdad33dd2b3747250d46ff0e043c08be465099690a7d5ce82d077662931049</checksum>
+                                    <url>https://unofficial-builds.nodejs.org/download/release/v${nodeVersion}/node-v${nodeVersion}-linux-arm64-musl.tar.gz</url>
+                                    <proxyUrl>https://repox.jfrog.io/artifactory/nodejs-dist/v${nodeVersion}/node-v${nodeVersion}-linux-arm64-musl.tar.gz</proxyUrl>
+                                    <binaryName>bin/node</binaryName>
+                                </flavor>
+                                <flavor>
                                     <name>linux-x64</name>
                                     <checksum>dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937</checksum>
                                     <url>https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-x64.tar.gz</url>
@@ -111,6 +118,7 @@
                                 <filename>darwin-arm64/bin/node</filename>
                                 <filename>darwin-x64/bin/node</filename>
                                 <filename>linux-arm64/bin/node</filename>
+                                <filename>linux-arm64-musl/bin/node</filename>
                                 <filename>linux-x64/bin/node</filename>
                                 <filename>linux-x64-musl/bin/node</filename>
                                 <filename>win-x64/node.exe</filename>

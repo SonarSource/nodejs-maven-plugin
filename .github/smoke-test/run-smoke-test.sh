@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Runs smoke.js with one packaged runtime, either directly on the runner or inside a container image.
-# No system libraries or system Node.js are installed: the runtime is mounted and started by absolute path,
-# so it only finds what the target environment provides.
+# The runtime is mounted and started by absolute path, so it only finds what the target environment provides.
+# Nothing is installed unless the caller lists Alpine packages that the runtime is known to need.
 #
-# Usage: run-smoke-test.sh <runtimes directory> <flavor> [image]
+# Usage: run-smoke-test.sh <runtimes directory> <flavor> [image] [Alpine packages]
 set -euo pipefail
 
 runtimes_dir=$(cd "${1:?Usage: run-smoke-test.sh <runtimes directory> <flavor> [image]}" && pwd)
 flavor=${2:?Usage: run-smoke-test.sh <runtimes directory> <flavor> [image]}
 image=${3:-}
+packages=${4:-}
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 flavor_dir="$runtimes_dir/runtimes/$flavor"
 
@@ -74,6 +75,11 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 if [[ -n $image ]]; then
   docker pull --quiet "$image"
   echo "- Image: \`$(docker image inspect --format '{{index .RepoDigests 0}} {{.Os}}/{{.Architecture}}' "$image")\`" | tee -a "$summary"
+  if [[ -n $packages ]]; then
+    # Only the listed packages are added; the smoke test itself still runs without network access.
+    image=$(printf 'FROM %s\nRUN apk add --no-cache %s\n' "$image" "$packages" | docker build --quiet -)
+    echo "- Added packages: \`$packages\`" | tee -a "$summary"
+  fi
   result=$(docker run --rm --network none \
     --volume "$runtimes_dir/runtimes:/smoke/runtimes:ro" \
     --volume "$script_dir:/smoke/test:ro" \

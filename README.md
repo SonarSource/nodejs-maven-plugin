@@ -36,7 +36,7 @@ there is never promoted or released. This guards against regressions like
 
 The `smoke-test` jobs in [`build.yml`](.github/workflows/build.yml) take the runtimes from the built
 `nodejs-runtime` JAR, not from a fresh download. Each job starts the runtime by absolute path in its target
-environment, without installing system libraries or a system Node.js, and runs
+environment and runs
 [`smoke.js`](.github/smoke-test/smoke.js). The script checks the version, platform, architecture and C
 library, then exercises crypto, zlib, worker threads and atomics.
 
@@ -49,6 +49,10 @@ library, then exercises crypto, zlib, worker threads and atomics.
 | macOS x64 | `darwin-x64` | `macos-15-intel` |
 | macOS ARM64 | `darwin-arm64` | `macos-26` |
 | Windows Server 2022 | `win-x64` | `windows-2022` |
+
+Nothing is installed in the target environment, with one exception: the musl runtimes need the C++ runtime
+libraries (`libstdc++` and `libgcc`), which bare Alpine does not include, so the Alpine jobs add exactly those
+two packages.
 
 Container images are pinned by digest. Each job writes the runtime version, binary checksum, runner, image
 digest and result to its summary.
@@ -67,7 +71,7 @@ container image:
 mvn package
 .github/smoke-test/prepare-runtimes.sh /tmp/runtimes
 .github/smoke-test/run-smoke-test.sh /tmp/runtimes darwin-arm64
-.github/smoke-test/run-smoke-test.sh /tmp/runtimes linux-arm64-musl alpine:3.25
+.github/smoke-test/run-smoke-test.sh /tmp/runtimes linux-arm64-musl alpine:3.25 "libstdc++ libgcc"
 ```
 
 The Dynamic Languages squad owns the environment matrix.

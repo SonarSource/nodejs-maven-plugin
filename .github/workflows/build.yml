@@ -88,10 +88,14 @@ jobs:
             flavor: linux-x64-musl
             runner: github-ubuntu-latest-s
             image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+            # The musl builds need the C++ runtime libraries, which bare Alpine does not include.
+            packages: libstdc++ libgcc
           - environment: Alpine ARM64
             flavor: linux-arm64-musl
             runner: ubuntu-24.04-arm
             image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+            # The musl builds need the C++ runtime libraries, which bare Alpine does not include.
+            packages: libstdc++ libgcc
           - environment: macOS x64
             flavor: darwin-x64
             runner: macos-15-intel
@@ -114,7 +118,8 @@ jobs:
         env:
           FLAVOR: ${{ matrix.flavor }}
           IMAGE: ${{ matrix.image }}
-        run: .github/smoke-test/run-smoke-test.sh "$RUNNER_TEMP/runtimes-under-test" "$FLAVOR" "$IMAGE"
+          PACKAGES: ${{ matrix.packages }}
+        run: .github/smoke-test/run-smoke-test.sh "$RUNNER_TEMP/runtimes-under-test" "$FLAVOR" "$IMAGE" "$PACKAGES"
 
   analysis:
     name: NEXT analysis

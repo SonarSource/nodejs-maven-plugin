@@ -26,3 +26,48 @@ Compress the passed `filenames` using LZMA2 compression algorithm.
 ### `download-runtimes`
 
 Download the Node.js runtimes and create their manifests (`version.txt`).
+
+## Runtime smoke tests
+
+Every build runs each packaged runtime in the environments where it is used, so a runtime that cannot start
+there is never promoted or released. This guards against regressions like
+[MIM-719](https://sonarsource.atlassian.net/browse/MIM-719), where Node.js 26 required a system library
+(`libatomic.so.1`) that the Autoscan worker image does not provide.
+
+The `smoke-test` jobs in [`build.yml`](.github/workflows/build.yml) take the runtimes from the built
+`nodejs-runtime` JAR, not from a fresh download. Each job starts the runtime by absolute path in its target
+environment, without installing system libraries or a system Node.js, and runs
+[`smoke.js`](.github/smoke-test/smoke.js). The script checks the version, platform, architecture and C
+library, then exercises crypto, zlib, worker threads and atomics.
+
+| Environment | Runtime | Runner or image |
+| --- | --- | --- |
+| Minimal Ubuntu | `linux-x64` | `ubuntu:26.04` |
+| Minimal Ubuntu ARM64 | `linux-arm64` | `ubuntu:26.04` |
+| Alpine | `linux-x64-musl` | `alpine:3.25` |
+| Alpine ARM64 | `linux-arm64-musl` | `alpine:3.25` |
+| macOS x64 | `darwin-x64` | `macos-15-intel` |
+| macOS ARM64 | `darwin-arm64` | `macos-26` |
+| Windows Server 2022 | `win-x64` | `windows-2022` |
+
+Container images are pinned by digest. Each job writes the runtime version, binary checksum, runner, image
+digest and result to its summary.
+
+The Autoscan worker image (Amazon Linux 2023) is not tested yet: it needs credentials for its private
+registry ([JS-2936](https://sonarsource.atlassian.net/browse/JS-2936)).
+
+When adding or removing a runtime flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix and the
+list in [`prepare-runtimes.sh`](.github/smoke-test/prepare-runtimes.sh). The build fails if they do not
+match the packaged runtimes.
+
+To run a smoke test locally, extract the runtimes from a built JAR and run one flavor, optionally in a
+container image:
+
+```bash
+mvn package
+.github/smoke-test/prepare-runtimes.sh /tmp/runtimes
+.github/smoke-test/run-smoke-test.sh /tmp/runtimes darwin-arm64
+.github/smoke-test/run-smoke-test.sh /tmp/runtimes linux-arm64-musl alpine:3.25
+```
+
+The Dynamic Languages squad owns the environment matrix.

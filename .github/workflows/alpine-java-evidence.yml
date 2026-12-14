@@ -70,7 +70,8 @@ jobs:
           fi
           echo "$node_output"
           printf -- '- `node --version` in the same image: failed\n\n```\n%s\n```\n' "$(echo "$node_output" | grep -v 'symbol not found' | head -5)" >> "$GITHUB_STEP_SUMMARY"
-          grep -q 'libstdc++.so.6' <<< "$node_output"
+          # The x64 build needs both libraries; the ARM64 build only reports libgcc_s.so.1.
+          grep -qE 'libstdc\+\+\.so\.6|libgcc_s\.so\.1' <<< "$node_output"
 
           # 3. Adding only libstdc++ and libgcc is enough.
           with_libs=$(printf 'FROM %s\nRUN apk add --no-cache libstdc++ libgcc\n' "$IMAGE" | docker build --quiet -)

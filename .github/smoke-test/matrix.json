@@ -1,0 +1,45 @@
+{
+  "include": [
+    {
+      "environment": "Minimal Ubuntu",
+      "flavor": "linux-x64",
+      "runner": "github-ubuntu-latest-s",
+      "image": "ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+    },
+    {
+      "environment": "Minimal Ubuntu ARM64",
+      "flavor": "linux-arm64",
+      "runner": "ubuntu-24.04-arm",
+      "image": "ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+    },
+    {
+      "environment": "Alpine",
+      "flavor": "linux-x64-musl",
+      "runner": "github-ubuntu-latest-s",
+      "image": "alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc",
+      "packages": "libstdc++ libgcc"
+    },
+    {
+      "environment": "Alpine ARM64",
+      "flavor": "linux-arm64-musl",
+      "runner": "ubuntu-24.04-arm",
+      "image": "alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc",
+      "packages": "libstdc++ libgcc"
+    },
+    {
+      "environment": "macOS x64",
+      "flavor": "darwin-x64",
+      "runner": "macos-15-intel"
+    },
+    {
+      "environment": "macOS ARM64",
+      "flavor": "darwin-arm64",
+      "runner": "macos-26"
+    },
+    {
+      "environment": "Windows Server 2022",
+      "flavor": "win-x64",
+      "runner": "windows-2022"
+    }
+  ]
+}

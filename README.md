@@ -60,16 +60,16 @@ digest and result to its summary.
 The Autoscan worker image (Amazon Linux 2023) is not tested yet: it needs credentials for its private
 registry ([JS-2936](https://sonarsource.atlassian.net/browse/JS-2936)).
 
-When adding or removing a runtime flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix and the
-list in [`prepare-runtimes.sh`](.github/smoke-test/prepare-runtimes.sh). The build fails if they do not
-match the packaged runtimes.
+The matrix is defined in [`matrix.json`](.github/smoke-test/matrix.json). When adding or removing a runtime
+flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix too: the build fails if the matrix does not
+test exactly the packaged runtimes.
 
 To run a smoke test locally, extract the runtimes from a built JAR and run one flavor, optionally in a
 container image:
 
 ```bash
 mvn package
-.github/smoke-test/prepare-runtimes.sh /tmp/runtimes
+.github/smoke-test/prepare-runtimes.sh .github/smoke-test/matrix.json /tmp/runtimes
 .github/smoke-test/run-smoke-test.sh /tmp/runtimes darwin-arm64
 .github/smoke-test/run-smoke-test.sh /tmp/runtimes linux-arm64-musl alpine:3.25 "libstdc++ libgcc"
 ```

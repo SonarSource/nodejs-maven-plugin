@@ -78,3 +78,51 @@ jobs:
           control_output=$(run /evidence/node "$with_libs" --version)
           echo "$control_output"
           echo "- \`node --version\` after adding only \`libstdc++\` and \`libgcc\`: passed (\`$control_output\`)" >> "$GITHUB_STEP_SUMMARY"
+
+          # Result row for the combined matrix in the summary job.
+          mkdir -p evidence
+          jq -n \
+            --arg image "${{ matrix.image-name }}" \
+            --arg arch "${{ matrix.arch }}" \
+            --arg java "$(sed -n '2p' <<< "$java_output" | sed -E 's/^OpenJDK Runtime Environment ([^ ]+).*/\1/')" \
+            --arg missing "$(grep -oE 'libstdc\+\+\.so\.6|libgcc_s\.so\.1' <<< "$node_output" | sort -u | paste -sd ' ' -)" \
+            --arg control "$control_output" \
+            '{image: $image, arch: $arch, java: $java, missing: $missing, control: $control}' \
+            > "evidence/${{ strategy.job-index }}.json"
+      - name: Upload the result
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-${{ strategy.job-index }}
+          path: evidence/${{ strategy.job-index }}.json
+          retention-days: 7
+
+  summary:
+    name: Evidence matrix
+    needs: evidence
+    if: ${{ !cancelled() }}
+    runs-on: github-ubuntu-latest-s
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: evidence-*
+          path: evidence
+          merge-multiple: true
+      - name: Write the evidence matrix
+        run: |
+          {
+            echo '## Java runs on Alpine, the packaged musl Node.js runtime does not'
+            echo
+            echo 'Node.js v24.24.0 from `nodejs-runtime`, run in each image as shipped, then with only `libstdc++` and `libgcc` added.'
+            echo
+            echo '| Image | Arch | Java | Node.js as shipped | Node.js + `libstdc++` `libgcc` |'
+            echo '| --- | --- | --- | --- | --- |'
+            jq -rs 'sort_by(.image, .arch)[] |
+              "| `\(.image)` | \(.arch) | ✅ \(.java) | ❌ missing \(.missing | split(" ") | map("`" + . + "`") | join(" and ")) | ✅ `\(.control)` |"' \
+              evidence/*.json
+            expected=4
+            found=$(ls evidence/*.json 2>/dev/null | wc -l)
+            if [[ $found -ne $expected ]]; then
+              echo
+              echo "⚠️ Only $found of $expected checks produced a result; see the failed jobs."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

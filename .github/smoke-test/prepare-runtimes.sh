@@ -16,6 +16,13 @@ if ! jq -e '.include | length > 0 and all(.environment and .flavor and .runner)'
   echo "$matrix_file must list smoke tests under \"include\", each with an environment, flavor and runner." >&2
   exit 1
 fi
+matrix_dir=$(dirname "$matrix_file")
+while read -r dockerfile; do
+  if [[ ! -f "$matrix_dir/$dockerfile" ]]; then
+    echo "$matrix_file refers to $dockerfile, which does not exist in $matrix_dir." >&2
+    exit 1
+  fi
+done < <(jq -r '.include[].dockerfile // empty' "$matrix_file" | sort -u)
 
 shopt -s nullglob
 jars=()

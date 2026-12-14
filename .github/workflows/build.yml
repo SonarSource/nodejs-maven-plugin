@@ -91,9 +91,8 @@ jobs:
       - name: Run the smoke test
         env:
           FLAVOR: ${{ matrix.flavor }}
-          IMAGE: ${{ matrix.image }}
-          PACKAGES: ${{ matrix.packages }}
-        run: .github/smoke-test/run-smoke-test.sh "$RUNNER_TEMP/runtimes-under-test" "$FLAVOR" "$IMAGE" "$PACKAGES"
+          DOCKERFILE: ${{ matrix.dockerfile }}
+        run: .github/smoke-test/run-smoke-test.sh "$RUNNER_TEMP/runtimes-under-test" "$FLAVOR" "$DOCKERFILE"
 
   analysis:
     name: NEXT analysis

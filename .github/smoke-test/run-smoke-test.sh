@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Runs smoke.js with one packaged runtime, either directly on the runner or inside a container image.
-# The runtime is mounted and started by absolute path, so it only finds what the target environment provides.
-# Nothing is installed unless the caller lists Alpine packages that the runtime is known to need.
+# Runs smoke.js with one packaged runtime, either directly on the runner or inside a container image built
+# from a Dockerfile in images/. The runtime is mounted and started by absolute path, so it only finds what
+# the target environment provides.
 #
-# Usage: run-smoke-test.sh <runtimes directory> <flavor> [image] [Alpine packages]
+# Usage: run-smoke-test.sh <runtimes directory> <flavor> [Dockerfile, relative to this directory]
 set -euo pipefail
 
-runtimes_dir=$(cd "${1:?Usage: run-smoke-test.sh <runtimes directory> <flavor> [image]}" && pwd)
-flavor=${2:?Usage: run-smoke-test.sh <runtimes directory> <flavor> [image]}
-image=${3:-}
-packages=${4:-}
+usage='Usage: run-smoke-test.sh <runtimes directory> <flavor> [Dockerfile]'
+runtimes_dir=$(cd "${1:?$usage}" && pwd)
+flavor=${2:?$usage}
+dockerfile=${3:-}
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 flavor_dir="$runtimes_dir/runtimes/$flavor"
 
@@ -72,14 +72,24 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
   echo "- Runner: \`${ImageOS:-unknown} ${ImageVersion:-}\`, \`$(uname -sm)\`"
 } | tee -a "$summary"
 
-if [[ -n $image ]]; then
-  docker pull --quiet "$image"
-  echo "- Image: \`$(docker image inspect --format '{{index .RepoDigests 0}} {{.Os}}/{{.Architecture}}' "$image")\`" | tee -a "$summary"
-  if [[ -n $packages ]]; then
-    # Only the listed packages are added; the smoke test itself still runs without network access.
-    image=$(printf 'FROM %s\nRUN apk add --no-cache %s\n' "$image" "$packages" | docker build --quiet -)
-    echo "- Added packages: \`$packages\`" | tee -a "$summary"
-  fi
+if [[ -n $dockerfile ]]; then
+  dockerfile_path="$script_dir/$dockerfile"
+  image=$(docker build --quiet --file "$dockerfile_path" "$(dirname "$dockerfile_path")")
+  {
+    echo "- Image: built from \`$dockerfile\` (\`$(grep -m 1 '^FROM ' "$dockerfile_path" | cut -d ' ' -f 2)\`), image ID \`$image\`"
+    echo
+    echo '<details><summary>Installed packages</summary>'
+    echo
+    echo '```'
+    # Records the exact package versions, since packages added at build time can change between runs.
+    docker run --rm --entrypoint /bin/sh "$image" -c \
+      'if command -v apk > /dev/null; then apk info -v; else dpkg-query -W -f "\${Package}=\${Version}\n"; fi' | sort
+    echo '```'
+    echo
+    echo '</details>'
+    echo
+  } | tee -a "$summary"
+  # The smoke test itself runs without network access.
   result=$(docker run --rm --network none \
     --volume "$runtimes_dir/runtimes:/smoke/runtimes:ro" \
     --volume "$script_dir:/smoke/test:ro" \

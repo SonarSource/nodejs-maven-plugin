@@ -112,7 +112,8 @@ jobs:
         id: autoscan
         if: matrix.autoscan
         env:
-          GH_TOKEN: ${{ fromJSON(steps.autoscan-secrets.outputs.vault).GITHUB_TOKEN }}
+          # The fallback keeps the expression valid in rows where the Vault step is skipped.
+          GH_TOKEN: ${{ fromJSON(steps.autoscan-secrets.outputs.vault || '{}').GITHUB_TOKEN }}
         run: |
           .github/smoke-test/resolve-autoscan-production.sh
           image=$(grep '^image=' "$GITHUB_OUTPUT" | tail -n 1 | cut -d '=' -f 2-)

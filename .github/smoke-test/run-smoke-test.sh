@@ -77,7 +77,11 @@ if [[ -n $dockerfile ]]; then
   if [[ $dockerfile_path != /* ]]; then
     dockerfile_path="$script_dir/$dockerfile"
   fi
-  image=$(docker build --quiet --file "$dockerfile_path" "$(dirname "$dockerfile_path")")
+  # The images copy no files, so build with an empty context instead of sending the Dockerfile's directory,
+  # which can be large (for example $RUNNER_TEMP with the unpacked runtimes).
+  build_context=$(mktemp -d)
+  image=$(docker build --quiet --file "$dockerfile_path" "$build_context")
+  rmdir "$build_context"
   {
     echo "- Image: built from \`$dockerfile\` (\`$(grep -m 1 '^FROM ' "$dockerfile_path" | cut -d ' ' -f 2)\`), image ID \`$image\`"
     echo

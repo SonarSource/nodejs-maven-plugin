@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs smoke.js with one packaged runtime, either directly on the runner or inside a container image built
-# from a Dockerfile in images/. The runtime is mounted and started by absolute path, so it only finds what
-# the target environment provides.
+# from a Dockerfile (in images/, or an absolute path). The runtime is mounted and started by absolute path,
+# so it only finds what the target environment provides.
 #
-# Usage: run-smoke-test.sh <runtimes directory> <flavor> [Dockerfile, relative to this directory]
+# Usage: run-smoke-test.sh <runtimes directory> <flavor> [Dockerfile, absolute or relative to this directory]
 set -euo pipefail
 
 usage='Usage: run-smoke-test.sh <runtimes directory> <flavor> [Dockerfile]'
@@ -73,7 +73,10 @@ summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 } | tee -a "$summary"
 
 if [[ -n $dockerfile ]]; then
-  dockerfile_path="$script_dir/$dockerfile"
+  dockerfile_path=$dockerfile
+  if [[ $dockerfile_path != /* ]]; then
+    dockerfile_path="$script_dir/$dockerfile"
+  fi
   image=$(docker build --quiet --file "$dockerfile_path" "$(dirname "$dockerfile_path")")
   {
     echo "- Image: built from \`$dockerfile\` (\`$(grep -m 1 '^FROM ' "$dockerfile_path" | cut -d ' ' -f 2)\`), image ID \`$image\`"
@@ -83,7 +86,10 @@ if [[ -n $dockerfile ]]; then
     echo '```'
     # Records the exact package versions, since packages added at build time can change between runs.
     docker run --rm --entrypoint /bin/sh "$image" -c \
-      'if command -v apk > /dev/null; then apk info -v; else dpkg-query -W -f "\${Package}=\${Version}\n"; fi' | sort
+      'if command -v apk > /dev/null; then apk info -v
+       elif command -v dpkg-query > /dev/null; then dpkg-query -W -f "\${Package}=\${Version}\n"
+       elif command -v rpm > /dev/null; then rpm -qa
+       else echo "No supported package manager"; fi' | sort
     echo '```'
     echo
     echo '</details>'

@@ -42,6 +42,7 @@ library, then exercises crypto, zlib, worker threads and atomics.
 
 | Environment | Runtime | Runner or image |
 | --- | --- | --- |
+| Autoscan worker | `linux-x64` | The image deployed in Autoscan production, found at each run |
 | Minimal Ubuntu | `linux-x64` | [`ubuntu.Dockerfile`](.github/smoke-test/images/ubuntu.Dockerfile) |
 | Minimal Ubuntu ARM64 | `linux-arm64` | [`ubuntu.Dockerfile`](.github/smoke-test/images/ubuntu.Dockerfile) |
 | Alpine | `linux-x64-musl` | [`alpine.Dockerfile`](.github/smoke-test/images/alpine.Dockerfile) |
@@ -56,10 +57,13 @@ exception: the musl runtimes need the C++ runtime libraries (`libstdc++` and `li
 not include, so the Alpine image adds exactly those two packages. Each job writes the runtime version, binary
 checksum, runner, base image, installed package versions and result to its summary.
 
-The Autoscan worker image (Amazon Linux 2023) is not tested yet
-([JS-2936](https://sonarsource.atlassian.net/browse/JS-2936)). Until its deployed digest is confirmed, the
-`autoscan-image-access` job only checks that this repository can assume the read-only AWS role and pull the
-image from its private registry.
+The Autoscan worker row follows production instead of a pinned digest. At each run,
+[`resolve-autoscan-production.sh`](.github/smoke-test/resolve-autoscan-production.sh) takes the latest
+successful deployment to the Autoscan `Prod` environment, reads the `BuildNumber` status of its commit, and
+pulls the worker image with that tag from the Autoscan registry by digest. It uses a read-only AWS role
+(sonarsource-iam#2579) and a Vault GitHub token that can read the Autoscan deployments. The job summary records
+the build number, deployment and image digest. A failing Autoscan row can mean that a new Autoscan deployment
+no longer runs the released runtime, even when the change under test is unrelated.
 
 The matrix is defined in [`matrix.json`](.github/smoke-test/matrix.json). When adding or removing a runtime
 flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix too: the build fails if the matrix does not

@@ -1,6 +1,12 @@
 {
   "include": [
     {
+      "environment": "Autoscan worker",
+      "flavor": "linux-x64",
+      "runner": "github-ubuntu-latest-s",
+      "autoscan": true
+    },
+    {
       "environment": "Minimal Ubuntu",
       "flavor": "linux-x64",
       "runner": "github-ubuntu-latest-s",

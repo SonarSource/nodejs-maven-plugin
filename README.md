@@ -56,8 +56,10 @@ exception: the musl runtimes need the C++ runtime libraries (`libstdc++` and `li
 not include, so the Alpine image adds exactly those two packages. Each job writes the runtime version, binary
 checksum, runner, base image, installed package versions and result to its summary.
 
-The Autoscan worker image (Amazon Linux 2023) is not tested yet: it needs credentials for its private
-registry ([JS-2936](https://sonarsource.atlassian.net/browse/JS-2936)).
+The Autoscan worker image (Amazon Linux 2023) is not tested yet
+([JS-2936](https://sonarsource.atlassian.net/browse/JS-2936)). Until its deployed digest is confirmed, the
+`autoscan-image-access` job only checks that this repository can assume the read-only AWS role and pull the
+image from its private registry.
 
 The matrix is defined in [`matrix.json`](.github/smoke-test/matrix.json). When adding or removing a runtime
 flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix too: the build fails if the matrix does not

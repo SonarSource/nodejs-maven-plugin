@@ -94,6 +94,61 @@ jobs:
           DOCKERFILE: ${{ matrix.dockerfile }}
         run: .github/smoke-test/run-smoke-test.sh "$RUNNER_TEMP/runtimes-under-test" "$FLAVOR" "$DOCKERFILE"
 
+  # Verifies that this repository can assume the Autoscan pull role and pull the worker image
+  # (sonarsource-iam#2579). The role trusts pull requests, master, branch-*, dogfood-* and the merge queue.
+  # Once the deployed image digest is confirmed, the Autoscan worker becomes a smoke-test environment and
+  # this job is removed.
+  autoscan-image-access:
+    name: Autoscan worker image access
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+    runs-on: github-ubuntu-latest-s
+    permissions:
+      id-token: write # OIDC token for the AWS role
+      contents: read
+    env:
+      AWS_ROLE: arn:aws:iam::982534363626:role/deploymentroles/NodejsMavenPluginCICDRole
+      AWS_REGION: eu-central-1
+      REGISTRY: 982534363626.dkr.ecr.eu-central-1.amazonaws.com
+      REPOSITORY: autoscan/workerforuncompiled
+    steps:
+      - name: Assume the Autoscan pull role
+        uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE }}
+          role-session-name: GHA-${{ github.job }}-${{ github.run_id }}
+      - name: Record the assumed identity
+        run: |
+          identity=$(aws sts get-caller-identity --query Arn --output text)
+          echo "$identity"
+          {
+            echo '### Autoscan worker image access'
+            echo
+            echo "- Assumed identity: \`$identity\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Log in to the Autoscan registry
+        uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2.1.5
+        with:
+          registries: '982534363626'
+      - name: List recent images and pull the newest
+        run: |
+          # The newest image is not necessarily the deployed one: this only proves that pulling works.
+          images=$(aws ecr describe-images --repository-name "$REPOSITORY" \
+            --query 'reverse(sort_by(imageDetails, &imagePushedAt))[:10].[imagePushedAt, imageDigest, join(`,`, imageTags || `[]`)]' \
+            --output text)
+          echo "$images"
+          newest=$(head -n 1 <<< "$images" | cut -f 2)
+          image="$REGISTRY/$REPOSITORY@$newest"
+          docker pull --quiet "$image"
+          os=$(docker run --rm --network none --entrypoint /bin/sh "$image" -c '. /etc/os-release && echo "$PRETTY_NAME"')
+          {
+            echo "- Pulled: \`$image\` ($(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image"), $os)"
+            echo
+            echo '| Pushed at | Digest | Tags |'
+            echo '| --- | --- | --- |'
+            awk -F '\t' '{ printf "| %s | `%s` | %s |\n", $1, $2, $3 }' <<< "$images"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   analysis:
     name: NEXT analysis
     needs: build

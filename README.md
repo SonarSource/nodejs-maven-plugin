@@ -49,7 +49,7 @@ library, then exercises crypto, zlib, worker threads and atomics.
 | Alpine ARM64 | `linux-arm64-musl` | [`alpine.Dockerfile`](.github/smoke-test/images/alpine.Dockerfile) |
 | macOS x64 | `darwin-x64` | `macos-15-intel` |
 | macOS ARM64 | `darwin-arm64` | `macos-26` |
-| Windows Server 2022 | `win-x64` | `windows-2022` |
+| Windows Server 2022 | `win-x64` | `warp-custom-windows-2022-s` |
 
 Each container environment is defined by a Dockerfile in [`images/`](.github/smoke-test/images), based on a
 digest-pinned image that Renovate keeps up to date. Nothing is installed in the target environment, with one
@@ -64,6 +64,10 @@ pulls the worker image with that tag from the Autoscan registry by digest. It us
 (sonarsource-iam#2579) and a Vault GitHub token that can read the Autoscan deployments. The job summary records
 the build number, deployment and image digest. A failing Autoscan row can mean that a new Autoscan deployment
 no longer runs the released runtime, even when the change under test is unrelated.
+
+The runners follow the SonarSource runner policy: `warp-custom-ubuntu-24-04` for x64 container jobs,
+`github-ubuntu-24.04-arm-s` for ARM64 container jobs, `warp-custom-windows-2022-s` for Windows and GitHub-hosted
+`macos-*` runners for macOS.
 
 The matrix is defined in [`matrix.json`](.github/smoke-test/matrix.json). When adding or removing a runtime
 flavor in [`runtime/pom.xml`](runtime/pom.xml), update the matrix too: the build fails if the matrix does not

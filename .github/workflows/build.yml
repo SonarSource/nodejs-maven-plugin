@@ -44,7 +44,7 @@ jobs:
   runtimes-under-test:
     name: Prepare runtimes for smoke tests
     needs: build
-    runs-on: github-ubuntu-latest-s
+    runs-on: sonar-xs
     outputs:
       matrix: ${{ steps.prepare.outputs.matrix }}
     permissions:

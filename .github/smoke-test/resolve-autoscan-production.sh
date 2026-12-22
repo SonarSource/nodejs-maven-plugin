@@ -2,55 +2,56 @@
 # Finds the Autoscan worker image that is deployed in production now, so that the smoke test follows
 # production without a pinned digest.
 #
-# 1. The latest successful deployment to the Autoscan production environment gives a commit.
-# 2. The BuildNumber status of that commit gives the image tag.
-# 3. The ECR registry gives the digest of that tag.
+# Each production deployment of the uncompiled worker adds a new tag to the deployed image, in the form
+# prod-<UTC timestamp>-<build number>, for example prod-20261217T092700Z-10525 (sonarcloud-autoscan#1242).
+# The tags in this ECR repository are immutable, so the newest prod-* tag points to the build in production.
 #
-# Needs GH_TOKEN with read access to the Autoscan repository, and AWS credentials that can describe the image.
-# Writes the image reference and its provenance as GitHub step outputs.
+# Needs AWS credentials that can describe the images (sonarsource-iam#2579).
+# Writes the image reference and its tag as GitHub step outputs, and a summary.
 #
 # Usage: resolve-autoscan-production.sh
 set -euo pipefail
 
-repository=SonarSource/sonarcloud-autoscan
-environment=${AUTOSCAN_ENVIRONMENT:-Prod}
-registry=982534363626.dkr.ecr.eu-central-1.amazonaws.com
-image_repository=autoscan/workerforuncompiled
+registry_id=982534363626
+registry="$registry_id.dkr.ecr.eu-central-1.amazonaws.com"
+repository=autoscan/workerforuncompiled
+# Autoscan does not always redeploy the worker, but a tag older than this probably means that tagging broke.
+max_age_days=${AUTOSCAN_PROD_TAG_MAX_AGE_DAYS:-30}
 
-deployment='' commit=''
-while IFS=' ' read -r id sha; do
-  # Statuses are listed newest first: the first one is the deployment's current state.
-  state=$(gh api "repos/$repository/deployments/$id/statuses?per_page=1" --jq '.[0].state // empty')
-  if [[ $state == success ]]; then
-    deployment=$id commit=$sha
-    break
-  fi
-done < <(gh api "repos/$repository/deployments?environment=$environment&per_page=30" --jq '.[] | "\(.id) \(.sha)"')
+# JSON output merges all pages before the query is applied.
+images=$(aws ecr describe-images --registry-id "$registry_id" --repository-name "$repository" \
+  --filter tagStatus=TAGGED --query 'imageDetails[].{digest: imageDigest, tags: imageTags}' --output json)
 
-if [[ -z $deployment ]]; then
-  echo "No successful $environment deployment found in the last 30 deployments of $repository." >&2
+newest=$(jq -r '
+  [.[] | .digest as $digest | .tags[]? | select(test("^prod-[0-9]{8}T[0-9]{6}Z-[0-9]+$")) | {tag: ., digest: $digest}]
+  | sort_by(.tag) | last // empty | "\(.tag) \(.digest)"' <<< "$images")
+if [[ -z $newest ]]; then
+  echo "::error::No prod-* tag in $repository yet. Autoscan adds one at each production deployment of the worker (sonarcloud-autoscan#1242)."
   exit 1
 fi
+read -r tag digest <<< "$newest"
+build=${tag##*-}
 
-build=$(gh api "repos/$repository/commits/$commit/statuses?per_page=100" \
-  --jq '[.[] | select(.context == "BuildNumber")][0].description // empty')
-if [[ ! $build =~ ^[0-9]+$ ]]; then
-  echo "Commit $commit of $environment deployment $deployment has no valid BuildNumber status: '$build'." >&2
-  exit 1
+# prod-20261217T092700Z-10525 -> 2026-12-17T09:27:00Z
+stamp=${tag#prod-}
+stamp=${stamp%%-*}
+deployed_at="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+age_days=$(( ($(date -u +%s) - $(date -u -d "$deployed_at" +%s)) / 86400 ))
+if (( age_days > max_age_days )); then
+  echo "::warning::The newest prod-* tag ($tag) is $age_days days old. Check that the Autoscan production deployments still add the tag (sonarcloud-autoscan#1242)."
 fi
 
-digest=$(aws ecr describe-images --repository-name "$image_repository" --image-ids "imageTag=$build" \
-  --query 'imageDetails[0].imageDigest' --output text)
-if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
-  echo "No image $image_repository:$build in $registry (got '$digest')." >&2
-  exit 1
-fi
-
-image="$registry/$image_repository:$build@$digest"
-echo "Autoscan $environment runs build $build (deployment $deployment, commit $commit): $image"
+image="$registry/$repository:$tag@$digest"
+echo "Autoscan production runs build $build, deployed at $deployed_at: $image"
 {
   echo "image=$image"
+  echo "tag=$tag"
   echo "build=$build"
-  echo "deployment=$deployment"
-  echo "commit=$commit"
 } >> "${GITHUB_OUTPUT:-/dev/null}"
+{
+  echo '### Autoscan production'
+  echo
+  echo "- Build \`$build\`, deployed to production at $deployed_at ($age_days days ago)"
+  echo "- Image: \`$image\`"
+  echo
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

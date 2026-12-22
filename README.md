@@ -57,13 +57,14 @@ exception: the musl runtimes need the C++ runtime libraries (`libstdc++` and `li
 not include, so the Alpine image adds exactly those two packages. Each job writes the runtime version, binary
 checksum, runner, base image, installed package versions and result to its summary.
 
-The Autoscan worker row follows production instead of a pinned digest. At each run,
-[`resolve-autoscan-production.sh`](.github/smoke-test/resolve-autoscan-production.sh) takes the latest
-successful deployment to the Autoscan `Prod` environment, reads the `BuildNumber` status of its commit, and
-pulls the worker image with that tag from the Autoscan registry by digest. It uses a read-only AWS role
-(sonarsource-iam#2579) and a Vault GitHub token that can read the Autoscan deployments. The job summary records
-the build number, deployment and image digest. A failing Autoscan row can mean that a new Autoscan deployment
-no longer runs the released runtime, even when the change under test is unrelated.
+The Autoscan worker row follows production instead of a pinned digest. Each production deployment of the
+uncompiled worker adds a tag such as `prod-20261217T092700Z-10525` (deployment time and build number) to the
+deployed image (sonarcloud-autoscan#1242). At each run,
+[`resolve-autoscan-production.sh`](.github/smoke-test/resolve-autoscan-production.sh) picks the newest
+`prod-*` tag and pulls that image by digest, with a read-only AWS role (sonarsource-iam#2579). It warns when
+the newest tag is older than 30 days, which probably means that the tagging stopped. The job summary records
+the build number, deployment time and image digest. A failing Autoscan row can mean that a new Autoscan
+deployment no longer runs the released runtime, even when the change under test is unrelated.
 
 The runners follow the SonarSource runner policy: `warp-custom-ubuntu-24-04` for x64 container jobs,
 `github-ubuntu-24.04-arm-s` for ARM64 container jobs, `warp-custom-windows-2022-s` for Windows and GitHub-hosted

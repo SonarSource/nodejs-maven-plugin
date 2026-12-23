@@ -1,0 +1,49 @@
+{
+  "include": [
+    {
+      "environment": "Autoscan worker",
+      "flavor": "linux-x64",
+      "runner": "warp-custom-ubuntu-24-04",
+      "autoscan": true
+    },
+    {
+      "environment": "Minimal Ubuntu",
+      "flavor": "linux-x64",
+      "runner": "warp-custom-ubuntu-24-04",
+      "dockerfile": "images/ubuntu.Dockerfile"
+    },
+    {
+      "environment": "Minimal Ubuntu ARM64",
+      "flavor": "linux-arm64",
+      "runner": "github-ubuntu-24.04-arm-s",
+      "dockerfile": "images/ubuntu.Dockerfile"
+    },
+    {
+      "environment": "Alpine",
+      "flavor": "linux-x64-musl",
+      "runner": "warp-custom-ubuntu-24-04",
+      "dockerfile": "images/alpine.Dockerfile"
+    },
+    {
+      "environment": "Alpine ARM64",
+      "flavor": "linux-arm64-musl",
+      "runner": "github-ubuntu-24.04-arm-s",
+      "dockerfile": "images/alpine.Dockerfile"
+    },
+    {
+      "environment": "macOS x64",
+      "flavor": "darwin-x64",
+      "runner": "macos-15-intel"
+    },
+    {
+      "environment": "macOS ARM64",
+      "flavor": "darwin-arm64",
+      "runner": "macos-26"
+    },
+    {
+      "environment": "Windows Server 2022",
+      "flavor": "win-x64",
+      "runner": "warp-custom-windows-2022-s"
+    }
+  ]
+}

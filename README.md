@@ -58,17 +58,18 @@ not include, so the Alpine image adds exactly those two packages. Each job write
 checksum, runner, base image, installed package versions and result to its summary.
 
 The Autoscan worker row follows production instead of a pinned digest. At each run,
-[`resolve-autoscan-production.sh`](.github/smoke-test/resolve-autoscan-production.sh) picks the newest worker
-image in the Autoscan production registry (shared-services-prod), which only holds the `master` builds that
-Autoscan promotes for deployment, and pulls it by digest with a read-only AWS role (sonarsource-iam#2738). It
-warns when that image is older than 30 days. The job summary records the build number, promotion time and image
-digest. A failing Autoscan row can mean that a new Autoscan deployment no longer runs the released runtime, even
-when the change under test is unrelated.
+[`resolve-autoscan-production.sh`](.github/smoke-test/resolve-autoscan-production.sh) picks the worker image
+with the highest build number in the Autoscan production registry (shared-services-prod), which only holds the
+`master` builds that Autoscan promotes for deployment. It pulls that image by digest with a read-only AWS role
+(sonarsource-iam#2738), and warns when the image is older than 30 days. The job summary records the build
+number, promotion time and image digest. A failing Autoscan row can mean that a new Autoscan deployment no
+longer runs the released runtime, even when the change under test is unrelated.
 
 The Autoscan pull role only trusts `master`, by the policy for roles in production accounts, so the Autoscan row
-runs only on `master`. Pull requests and the merge queue skip it. A runtime that does not start in the Autoscan
-worker image can still not be promoted or released, because the `master` smoke tests block promotion; it is only
-detected after the merge instead of before.
+runs only on `master`. Pull requests, the merge queue and the `branch-*` and `dogfood-*` branches skip it. On
+`master`, a runtime that does not start in the Autoscan worker image cannot be promoted or released, because
+the smoke tests block promotion; it is only detected after the merge instead of before. Builds from `branch-*`
+and `dogfood-*` are not tested against the Autoscan image.
 
 The runners follow the SonarSource runner policy: `warp-custom-ubuntu-24-04` for x64 container jobs,
 `github-ubuntu-24.04-arm-s` for ARM64 container jobs, `warp-custom-windows-2022-s` for Windows and GitHub-hosted

@@ -3,8 +3,7 @@
 # follows production without a pinned digest.
 #
 # That registry only holds the master builds that Autoscan promotes for deployment, tagged with their build
-# number. The newest one is the build that production runs, or the one being rolled out to it. This is the
-# same rule that Autoscan uses to find its latest worker build.
+# number. The highest build number is the build that production runs, or the one being rolled out to it.
 #
 # Needs AWS credentials that can describe the images (sonarsource-iam#2738).
 # Writes the image reference and its build number as GitHub step outputs, and a summary.
@@ -23,11 +22,12 @@ images=$(aws ecr describe-images --registry-id "$registry_id" --repository-name 
   --filter tagStatus=TAGGED \
   --query 'imageDetails[].{digest: imageDigest, tags: imageTags, pushedAt: imagePushedAt}' --output json)
 
-# Newest push first, then the highest build number, considering only numeric build-number tags.
+# The highest build number, considering only numeric build-number tags. Build numbers grow with every build,
+# so they order the builds even when the promotion order or push times differ.
 newest=$(jq -r '
   [.[] | . as $image | (.tags // [])[] | select(test("^[0-9]+$"))
     | {build: ., digest: $image.digest, pushedAt: ($image.pushedAt | tostring)}]
-  | sort_by([.pushedAt, (.build | tonumber)])
+  | sort_by(.build | tonumber)
   | last // empty | "\(.build) \(.digest) \(.pushedAt)"' <<< "$images")
 if [[ -z $newest ]]; then
   echo "::error::No worker image with a build-number tag in $registry/$repository."

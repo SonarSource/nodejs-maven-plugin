@@ -56,6 +56,10 @@ jobs:
           name: build-output-${{ needs.build.outputs.build-number }}
       - name: Extract the packaged runtimes and check them against the smoke-test matrix
         id: prepare
+        env:
+          # The Autoscan pull role only trusts master (sonarsource-iam#2738), so pull requests and the merge
+          # queue skip the Autoscan row. It still blocks promotion and release from master.
+          SMOKE_TEST_AUTOSCAN: ${{ github.ref == 'refs/heads/master' }}
         run: .github/smoke-test/prepare-runtimes.sh .github/smoke-test/matrix.json "$RUNNER_TEMP/runtimes-under-test"
       - name: Upload the packaged runtimes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -67,14 +71,14 @@ jobs:
           overwrite: true
 
   # Runs every packaged runtime in the environments where it is used (JS-2936, MIM-719).
-  # The Autoscan worker row tests the image deployed in Autoscan production at the time of the run.
+  # The Autoscan worker row tests the newest image in the Autoscan production registry. It runs on master only.
   # Required: promotion, and therefore release, needs every environment to pass.
   smoke-test:
     name: Smoke test (${{ matrix.environment }})
     needs: [build, runtimes-under-test]
     runs-on: ${{ matrix.runner }}
     permissions:
-      id-token: write # The read-only AWS role for the Autoscan worker image (sonarsource-iam#2579)
+      id-token: write # The read-only AWS role for the Autoscan worker image (sonarsource-iam#2738)
       contents: read
     strategy:
       fail-fast: false
@@ -94,13 +98,13 @@ jobs:
         uses: aws-actions/configure-aws-credentials@acca2b1b2070338fb9fd1ca27ecee81d687e58e5 # v6.1.2
         with:
           aws-region: eu-central-1
-          role-to-assume: arn:aws:iam::982534363626:role/deploymentroles/NodejsMavenPluginCICDRole
+          role-to-assume: arn:aws:iam::514420625451:role/deploymentroles/NodejsMavenPluginCICDRole
           role-session-name: GHA-${{ github.job }}-${{ github.run_id }}
       - name: Log in to the Autoscan registry
         if: matrix.autoscan
         uses: aws-actions/amazon-ecr-login@fa648b43de3d4d023bcb3f89ed6940096949c419 # v2.1.5
         with:
-          registries: '982534363626'
+          registries: '514420625451'
       - name: Find the Autoscan worker image in production
         id: autoscan
         if: matrix.autoscan

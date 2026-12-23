@@ -49,9 +49,23 @@ if [[ $packaged_flavors != "$tested_flavors" ]]; then
   exit 1
 fi
 
+# The Autoscan pull role only trusts master (sonarsource-iam#2738), so other runs skip the Autoscan rows.
+# The remaining rows still cover every packaged runtime.
+if [[ ${SMOKE_TEST_AUTOSCAN:-false} == true ]]; then
+  matrix=$(jq -c . "$matrix_file")
+else
+  matrix=$(jq -c 'del(.include[] | select(.autoscan))' "$matrix_file")
+  echo 'Skipping the Autoscan smoke test: the Autoscan pull role only trusts master.' \
+    | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+fi
+if [[ $(jq -r '.include[].flavor' <<< "$matrix" | sort -u) != "$packaged_flavors" ]]; then
+  echo 'Without the Autoscan rows, the smoke tests no longer cover every packaged runtime.' >&2
+  exit 1
+fi
+
 # Hand the validated matrix to the smoke-test jobs.
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then
-  echo "matrix=$(jq -c . "$matrix_file")" >> "$GITHUB_OUTPUT"
+  echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 fi
 
 {

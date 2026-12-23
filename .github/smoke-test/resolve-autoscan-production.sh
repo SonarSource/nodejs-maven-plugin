@@ -1,64 +1,61 @@
 #!/usr/bin/env bash
-# Finds the Autoscan worker image that is deployed in production now, so that the smoke test follows
-# production without a pinned digest.
+# Finds the newest Autoscan worker image in the shared-services-prod ECR registry, so that the smoke test
+# follows production without a pinned digest.
 #
-# Each production deployment of the uncompiled worker adds a new tag to the deployed image, in the form
-# prod-<UTC timestamp>-<build number>, for example prod-20261217T092700Z-10525 (sonarcloud-autoscan#1242).
-# The tags in this ECR repository are immutable, so the newest prod-* tag points to the build in production.
+# That registry only holds the master builds that Autoscan promotes for deployment, tagged with their build
+# number. The newest one is the build that production runs, or the one being rolled out to it. This is the
+# same rule that Autoscan uses to find its latest worker build.
 #
-# Needs AWS credentials that can describe the images (sonarsource-iam#2579).
-# Writes the image reference and its tag as GitHub step outputs, and a summary.
+# Needs AWS credentials that can describe the images (sonarsource-iam#2738).
+# Writes the image reference and its build number as GitHub step outputs, and a summary.
 #
 # Usage: resolve-autoscan-production.sh
 set -euo pipefail
 
-registry_id=982534363626
+registry_id=514420625451
 registry="$registry_id.dkr.ecr.eu-central-1.amazonaws.com"
 repository=autoscan/workerforuncompiled
-# Autoscan does not always redeploy the worker, but a tag older than this probably means that tagging broke.
-max_age_days=${AUTOSCAN_PROD_TAG_MAX_AGE_DAYS:-30}
+# Autoscan does not rebuild the worker for every change, but a newest image older than this is suspicious.
+max_age_days=${AUTOSCAN_IMAGE_MAX_AGE_DAYS:-30}
 
 # JSON output merges all pages before the query is applied.
 images=$(aws ecr describe-images --registry-id "$registry_id" --repository-name "$repository" \
-  --filter tagStatus=TAGGED --query 'imageDetails[].{digest: imageDigest, tags: imageTags}' --output json)
+  --filter tagStatus=TAGGED \
+  --query 'imageDetails[].{digest: imageDigest, tags: imageTags, pushedAt: imagePushedAt}' --output json)
 
+# Newest push first, then the highest build number, considering only numeric build-number tags.
 newest=$(jq -r '
-  [.[] | .digest as $digest | .tags[]? | select(test("^prod-[0-9]{8}T[0-9]{6}Z-[0-9]+$")) | {tag: ., digest: $digest}]
-  | sort_by([(.tag | split("-")[1]), (.tag | split("-")[2] | tonumber)])
-  | last // empty | "\(.tag) \(.digest)"' <<< "$images")
+  [.[] | . as $image | (.tags // [])[] | select(test("^[0-9]+$"))
+    | {build: ., digest: $image.digest, pushedAt: ($image.pushedAt | tostring)}]
+  | sort_by([.pushedAt, (.build | tonumber)])
+  | last // empty | "\(.build) \(.digest) \(.pushedAt)"' <<< "$images")
 if [[ -z $newest ]]; then
-  echo "::error::No prod-* tag in $repository yet. Autoscan adds one at each production deployment of the worker (sonarcloud-autoscan#1242)."
+  echo "::error::No worker image with a build-number tag in $registry/$repository."
   exit 1
 fi
-read -r tag digest <<< "$newest"
-build=${tag##*-}
+read -r build digest pushed_at <<< "$newest"
 
-# prod-20261217T092700Z-10525 -> 2026-12-17T09:27:00Z
-stamp=${tag#prod-}
-stamp=${stamp%%-*}
-deployed_at="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
 # The age check only warns, so a timestamp that date cannot read must not stop the job.
-if deployed_epoch=$(date -u -d "$deployed_at" +%s 2> /dev/null); then
-  age_days=$(( ($(date -u +%s) - deployed_epoch) / 86400 ))
+if pushed_epoch=$(date -u -d "$pushed_at" +%s 2> /dev/null); then
+  age_days=$(( ($(date -u +%s) - pushed_epoch) / 86400 ))
   if (( age_days > max_age_days )); then
-    echo "::warning::The newest prod-* tag ($tag) is $age_days days old. Check that the Autoscan production deployments still add the tag (sonarcloud-autoscan#1242)."
+    echo "::warning::The newest Autoscan worker image (build $build) is $age_days days old."
   fi
 else
   age_days=unknown
-  echo "::warning::Could not read the deployment time of $tag, so its age was not checked."
+  echo "::warning::Could not read the push time of build $build, so its age was not checked."
 fi
 
-image="$registry/$repository:$tag@$digest"
-echo "Autoscan production runs build $build, deployed at $deployed_at: $image"
+image="$registry/$repository:$build@$digest"
+echo "Newest Autoscan worker image: build $build, pushed at $pushed_at: $image"
 {
   echo "image=$image"
-  echo "tag=$tag"
   echo "build=$build"
 } >> "${GITHUB_OUTPUT:-/dev/null}"
 {
   echo '### Autoscan production'
   echo
-  echo "- Build \`$build\`, deployed to production at $deployed_at (age in days: $age_days)"
+  echo "- Build \`$build\`, promoted at $pushed_at (age in days: $age_days)"
   echo "- Image: \`$image\`"
   echo
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
